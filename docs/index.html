@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UAV Obstacle Detection — Compare classifiers on UAV telemetry</title>
+  <meta name="description" content="Python script that engineers IMU features from UAV telemetry, trains Logistic Regression, Random Forest, and XGBoost, and writes a metrics CSV.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="canonical" href="https://siddhubn.github.io/UAV-Autonomous-Navigation-Prediction-Model/">
+  <meta property="og:title" content="UAV Obstacle Detection">
+  <meta property="og:description" content="Python script that engineers IMU features from UAV telemetry, trains Logistic Regression, Random Forest, and XGBoost, and writes a metrics CSV.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://siddhubn.github.io/UAV-Autonomous-Navigation-Prediction-Model/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Space+Grotesk:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#content">UAV Obstacle Detection</a>
+      <nav class="site-nav" aria-label="Sections">
+        <ul>
+          <li><a href="#what">What it is</a></li>
+          <li><a href="#used">Where it's used</a></li>
+          <li><a href="#run">Run locally</a></li>
+          <li><a href="#stack">Tech stack</a></li>
+          <li><a href="#future">Future scope</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="content">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="kicker">Python · scikit-learn · XGBoost</p>
+          <h1 id="content" tabindex="-1">UAV Obstacle Detection</h1>
+          <p class="tagline">Train three classifiers on recorded UAV sensor rows and compare how well they predict obstacle detection.</p>
+          <ul class="badges" aria-label="Technologies">
+            <li>Python</li>
+            <li>pandas</li>
+            <li>scikit-learn</li>
+            <li>XGBoost</li>
+            <li>matplotlib</li>
+            <li>seaborn</li>
+          </ul>
+          <div class="hero-actions">
+            <a class="btn btn-github" href="https://github.com/Siddhubn/UAV-Autonomous-Navigation-Prediction-Model">View on GitHub</a>
+          </div>
+        </div>
+        <aside class="hero-aside">
+          <svg class="mark" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+            <path d="M80 18 L92 58 L132 58 L100 82 L112 122 L80 98 L48 122 L60 82 L28 58 L68 58 Z" stroke="#e10600" stroke-width="3" fill="none"/>
+            <circle cx="80" cy="80" r="10" fill="#ffffff"/>
+            <path d="M40 138 H120" stroke="#ffffff" stroke-width="3"/>
+            <path d="M52 128 H108" stroke="#a3a3a3" stroke-width="2"/>
+          </svg>
+          <dl class="aside-facts">
+            <div>
+              <dt>Rows</dt>
+              <dd>5,000 in the CSV</dd>
+            </div>
+            <div>
+              <dt>Models</dt>
+              <dd>LogReg, RF, XGBoost</dd>
+            </div>
+            <div>
+              <dt>Export</dt>
+              <dd>uav_model_performance.csv</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="what" aria-labelledby="what-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">01</p>
+          <h2 id="what-heading">What it is</h2>
+        </div>
+        <div class="prose">
+          <p>This repo is a local Python research script. <code>main.py</code> loads <code>uav_navigation_dataset.csv</code>, builds two magnitude features from the IMU axes, standardizes the predictors, and trains three classifiers to predict <code>obstacle_detected</code>.</p>
+          <p>The dataset has 5,000 rows. Columns include timestamp, GPS coordinates, altitude, IMU acceleration and gyroscope axes, lidar distance, speed, wind speed, battery level, and the binary obstacle label. About 236 rows are labeled as obstacles; the rest are not.</p>
+          <p>After training, the script prints a metrics table, shows PCA, ROC, confusion-matrix, and XGBoost importance plots with <code>plt.show()</code>, and writes <code>uav_model_performance.csv</code>. A committed copy of that CSV reports near-perfect scores for Random Forest and XGBoost on this split.</p>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <h3>Load and check balance</h3>
+            <p><code>main.py</code> reads the CSV, parses <code>timestamp</code> as datetime, and prints the normalized counts of <code>obstacle_detected</code>.</p>
+          </article>
+          <article class="card">
+            <h3>Feature engineering</h3>
+            <p>It adds <code>acc_magnitude</code> and <code>gyro_magnitude</code> from the three acceleration and three gyroscope columns. <code>timestamp</code>, <code>latitude</code>, and <code>longitude</code> are dropped from <code>X</code>. Altitude, IMU axes, lidar distance, speed, wind speed, battery level, and the new magnitudes stay in.</p>
+          </article>
+          <article class="card">
+            <h3>Split and scale</h3>
+            <p><code>StandardScaler</code> fits on all of <code>X</code>, then an 80/20 stratified <code>train_test_split</code> with <code>random_state=42</code> builds the hold-out set.</p>
+          </article>
+          <article class="card">
+            <h3>Three models</h3>
+            <p>Logistic Regression, Random Forest with 100 trees, and XGBoost with <code>eval_metric='logloss'</code>. Each model is fit on the training fold and scored on the test fold.</p>
+          </article>
+          <article class="card">
+            <h3>Metrics and CV</h3>
+            <p>Accuracy, precision, recall, F1, ROC AUC, and mean 5-fold stratified CV AUC go into a pandas table that is printed and saved as CSV.</p>
+          </article>
+          <article class="card">
+            <h3>Plots and equation</h3>
+            <p>Interactive windows show a 2D PCA scatter, ROC curves, three confusion matrices, and XGBoost feature importances. The script also prints the logistic sigmoid formula for reference.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="used" aria-labelledby="used-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">02</p>
+          <h2 id="used-heading">Where it's used</h2>
+        </div>
+        <div class="prose">
+          <p>You run this on your own machine. It is not a flight controller, a live telemetry service, or a hosted API. It fits coursework, paper figures, and offline comparison of classifiers on the bundled CSV.</p>
+        </div>
+        <div class="split-grid">
+          <article class="card">
+            <h3>Compare models on one CSV</h3>
+            <p>Train all three estimators on the same features and read accuracy, F1, AUC, and CV AUC side by side.</p>
+          </article>
+          <article class="card">
+            <h3>Inspect class balance</h3>
+            <p>Print how often obstacles appear in the recorded rows before you trust a high accuracy number.</p>
+          </article>
+          <article class="card">
+            <h3>Review error patterns</h3>
+            <p>Open the confusion-matrix and ROC plots that <code>main.py</code> draws after evaluation.</p>
+          </article>
+          <article class="card">
+            <h3>Export a metrics table</h3>
+            <p>Keep <code>uav_model_performance.csv</code> for a report or spreadsheet without re-running every time.</p>
+          </article>
+        </div>
+        <p class="prose">Extra PDFs and helper scripts under <code>vector-style plots/</code> rebuild publication figures. Those scripts are separate from <code>main.py</code> and expect the dataset path relative to the working directory you start them from.</p>
+      </div>
+    </section>
+
+    <section class="section" id="run" aria-labelledby="run-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">03</p>
+          <h2 id="run-heading">Run it locally</h2>
+        </div>
+        <div class="prose">
+          <h3>Prerequisites</h3>
+          <ul class="plain-list">
+            <li>Python 3.x, as listed in the README.</li>
+            <li><code>uav_navigation_dataset.csv</code> in the project root next to <code>main.py</code>.</li>
+            <li>A display for Matplotlib if you want the interactive plot windows. Headless runs still write the metrics CSV after training.</li>
+          </ul>
+        </div>
+
+        <div class="copyable">
+          <div class="code-bar">
+            <p class="block-label">Clone and install</p>
+            <div class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="cmd-install" aria-label="Copy install commands">
+              <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+              <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+            </button>
+            <span class="tip" role="status"></span>
+            </div>
+          </div>
+          <pre tabindex="0"><code id="cmd-install">git clone https://github.com/Siddhubn/UAV-Autonomous-Navigation-Prediction-Model.git
+cd UAV-Autonomous-Navigation-Prediction-Model
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt</code></pre>
+        </div>
+        <p>On Windows, activate with <code>venv\Scripts\activate</code> instead of <code>source venv/bin/activate</code>.</p>
+
+        <h3>Environment variables</h3>
+        <p>None. <code>main.py</code> does not call <code>os.environ</code> or load a <code>.env</code> file. There is no <code>.env.example</code> in the repo.</p>
+
+        <div class="copyable">
+          <div class="code-bar">
+            <p class="block-label">Start</p>
+            <div class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="cmd-run" aria-label="Copy start command">
+              <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+              <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+            </button>
+            <span class="tip" role="status"></span>
+            </div>
+          </div>
+          <pre tabindex="0"><code id="cmd-run">python main.py</code></pre>
+        </div>
+        <p>The README still says <code>python app.py</code>. That file is not in the repo. The training entry point is <code>main.py</code>.</p>
+        <p>When it finishes you get:</p>
+        <ul class="route-list">
+          <li>Printed class distribution and model performance table</li>
+          <li>Matplotlib windows for PCA, ROC, confusion matrices, and feature importance</li>
+          <li><code>uav_model_performance.csv</code> written in the project root</li>
+        </ul>
+
+        <div class="copyable">
+          <div class="code-bar">
+            <p class="block-label">Optional figure helpers</p>
+            <div class="copy">
+            <button type="button" class="copy-button" command="--copy" commandfor="cmd-figures" aria-label="Copy figure helper note">
+              <svg class="icon icon-copy" aria-hidden="true"><use href="#i-copy"></use></svg>
+              <svg class="icon icon-check" aria-hidden="true"><use href="#i-check"></use></svg>
+            </button>
+            <span class="tip" role="status"></span>
+            </div>
+          </div>
+          <pre tabindex="0"><code id="cmd-figures"># From the project root, after install:
+# Scripts under "vector-style plots/" read uav_navigation_dataset.csv
+# relative to the current working directory and write PDF/PNG figures.</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="stack" aria-labelledby="stack-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">04</p>
+          <h2 id="stack-heading">Tech stack</h2>
+        </div>
+        <ul class="stack">
+          <li>
+            <strong>Python</strong>
+            <p>Single-file training script in <code>main.py</code>. No web framework and no package layout.</p>
+          </li>
+          <li>
+            <strong>pandas and numpy</strong>
+            <p>CSV load, datetime parse, magnitude features, and the results DataFrame.</p>
+          </li>
+          <li>
+            <strong>scikit-learn</strong>
+            <p><code>StandardScaler</code>, stratified split, Logistic Regression, Random Forest, PCA, StratifiedKFold, and the classification metrics.</p>
+          </li>
+          <li>
+            <strong>XGBoost</strong>
+            <p><code>XGBClassifier</code> with <code>eval_metric='logloss'</code>. Feature importances come from this model.</p>
+          </li>
+          <li>
+            <strong>matplotlib and seaborn</strong>
+            <p>PCA scatter, ROC curves, confusion-matrix heatmaps, and the importance bar chart.</p>
+          </li>
+          <li>
+            <strong>graphviz</strong>
+            <p>Pinned in <code>requirements.txt</code> and used by helpers under <code>vector-style plots/</code> for flowchart PDFs. <code>main.py</code> does not import it.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="future" aria-labelledby="future-heading">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="section-index">05</p>
+          <h2 id="future-heading">Future scope</h2>
+        </div>
+        <div class="prose">
+          <p>These are the next steps already implied by the code and the docs, not a new product plan.</p>
+        </div>
+        <ol class="steps">
+          <li>Change the README run command from <code>python app.py</code> to <code>python main.py</code>. There is no <code>app.py</code> in the tree.</li>
+          <li>Document that <code>X</code> keeps <code>lidar_distance</code>, altitude, speed, wind speed, and battery level. The README focuses on IMU and GPS, while GPS columns are dropped and lidar stays in.</li>
+          <li>Save the Matplotlib figures from <code>main.py</code>, or point the README at the helpers in <code>vector-style plots/</code>. Today <code>main.py</code> only calls <code>plt.show()</code>.</li>
+          <li>Persist a fitted model to disk if you want reuse without retraining. Nothing in <code>main.py</code> writes a pickle or joblib file.</li>
+          <li>Handle the label imbalance in training. The CSV has far fewer obstacle rows than clear rows, and the classifiers use default settings with no class weights.</li>
+          <li>Clarify how to run the figure scripts so they find <code>uav_navigation_dataset.csv</code>, or move shared plotting into the main script.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Built by <a href="https://github.com/Siddhubn">Siddharth B N</a></p>
+    </div>
+  </footer>
+
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.75"></rect>
+      <path d="M16 8V5H4v12h3" fill="none" stroke="currentColor" stroke-width="1.75"></path>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M5 12.5 10 17.5 19 7.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"></path>
+    </symbol>
+  </svg>
+  <script src="script.js"></script>
+</body>
+</html>
