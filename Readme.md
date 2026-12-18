@@ -1,6 +1,6 @@
 # UAV Autonomous Navigation Prediction Model
 
-**Live site:** https://siddhubn.github.io/UAV-Autonomous-Navigation-Prediction-Model/
+**More Clarity at :** https://siddhubn.github.io/UAV-Autonomous-Navigation-Prediction-Model/
 
 This project presents a **machine learning-based prediction model** for detecting obstacles in UAV (Unmanned Aerial Vehicle) navigation using IMU and geospatial sensor data. It performs classification to determine whether an obstacle is detected based on telemetry data and evaluates multiple models for optimal performance.
 
